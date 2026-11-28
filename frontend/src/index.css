@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Dancing+Script:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
   --bg-app: #f3f4f6;
@@ -8,8 +8,8 @@
   --text-primary: #111827;
   --text-secondary: #4b5563;
   --text-muted: #9ca3af;
-  --accent-primary: #6366f1; /* Indigo canvas feels */
-  --accent-hover: #4f46e5;
+  --accent-primary: #FF7417; /* SplitBill Orange */
+  --accent-hover: #E9650E;
   --border-light: transparent;
   --canvas-bg: #ececf1;
   --success: #10b981;
@@ -61,15 +61,40 @@ body {
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  font-weight: 800;
-  font-size: 1.85rem;
-  color: var(--accent-primary);
-  letter-spacing: -0.03em;
-  text-shadow: 
-    2px 2px 5px rgba(163, 177, 198, 0.7), 
-    -2px -2px 5px rgba(255, 255, 255, 1),
-    1px 1px 0px rgba(79, 70, 229, 0.1);
+  gap: 0.65rem;
+  user-select: none;
+}
+
+.brand-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #FF7417;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Dancing Script', 'Caveat', cursive;
+  font-size: 1.55rem;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(255, 116, 23, 0.35);
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+  line-height: 1;
+}
+
+.brand:hover .brand-badge {
+  transform: scale(1.06);
+}
+
+.brand-title {
+  font-family: 'Dancing Script', 'Caveat', cursive;
+  font-weight: 700;
+  font-size: 2.15rem;
+  color: #FF7417;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(255, 116, 23, 0.15);
 }
 
 .topbar-actions {
@@ -277,7 +302,7 @@ body {
 .btn-primary {
   background-color: var(--accent-primary);
   color: white;
-  box-shadow: 4px 4px 10px rgba(99, 102, 241, 0.4), -4px -4px 10px rgba(255, 255, 255, 0.8);
+  box-shadow: 4px 4px 10px rgba(255, 116, 23, 0.4), -4px -4px 10px rgba(255, 255, 255, 0.8);
 }
 
 .btn-primary:hover:not(:disabled) {

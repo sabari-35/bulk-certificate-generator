@@ -413,8 +413,8 @@ function App() {
       {/* Top Navbar */}
       <header className="topbar">
         <div className="brand">
-          <Layout size={24} /> 
-          <span>Certificate Studio</span>
+          <div className="brand-badge">CS</div>
+          <span className="brand-title">Certificate Studio</span>
         </div>
         <div className="topbar-actions">
           {isUploading && <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Processing files...</span>}
@@ -545,7 +545,7 @@ function App() {
                     style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
                       border: activeElement === 'PHOTO' ? '3px solid var(--accent-primary)' : '2px dashed var(--accent-primary)',
-                      background: 'rgba(99, 102, 241, 0.1)', cursor: 'move',
+                      background: 'rgba(255, 116, 23, 0.1)', cursor: 'move',
                       overflow: 'hidden'
                     }}
                     bounds="parent"
@@ -577,8 +577,8 @@ function App() {
                       key={el.id}
                       style={{
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        border: isActive ? '2px solid var(--accent-primary)' : '2px dashed rgba(99, 102, 241, 0.4)',
-                        background: isActive ? 'rgba(99, 102, 241, 0.05)' : 'transparent',
+                        border: isActive ? '2px solid var(--accent-primary)' : '2px dashed rgba(255, 116, 23, 0.4)',
+                        background: isActive ? 'rgba(255, 116, 23, 0.05)' : 'transparent',
                         cursor: 'move'
                       }}
                       bounds="parent"
