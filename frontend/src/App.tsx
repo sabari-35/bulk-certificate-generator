@@ -437,7 +437,7 @@ function App() {
           </div>
           <button className="btn btn-secondary" disabled={!allReady || status === 'generating' || isUploading} onClick={startGeneration}>
             {status === 'generating' || isUploading ? <div className="spin"><Settings size={18} /></div> : <Play size={18} />} 
-            {status === 'generating' ? 'Generating...' : 'Batch Generate'}
+            {status === 'generating' ? 'Generating...' : 'Generate'}
           </button>
         </div>
       </header>
