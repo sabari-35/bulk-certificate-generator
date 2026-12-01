@@ -14,9 +14,15 @@ export interface TextElement {
   font_size: number;
   font_family: string;
   extract_numbers?: boolean;
+  word_split_enabled?: boolean;
+  word_start?: number;
+  word_end?: number;
+  multiline?: boolean;
 }
 
 export interface GenerationConfig {
+  template_width?: number;
+  template_height?: number;
   photo_enabled: boolean;
   photo_column: string;
   photo_x: number;
@@ -64,6 +70,24 @@ const getImageDimensions = (dataUrl: string): Promise<{ width: number, height: n
   });
 };
 
+export const formatTextValue = (rawVal: any, el: TextElement): string => {
+  let val = String(rawVal ?? '');
+  if (el.extract_numbers) {
+    val = val.replace(/\D/g, '');
+  }
+
+  if (el.word_split_enabled) {
+    const words = val.trim().split(/\s+/).filter(Boolean);
+    if (words.length > 0) {
+      const start = Math.max(1, el.word_start || 1) - 1; // 0-based index
+      const end = (el.word_end && el.word_end > 0) ? el.word_end : words.length;
+      val = words.slice(start, end).join(' ');
+    }
+  }
+
+  return val;
+};
+
 export const generateCertificates = async (
   excelFile: File,
   templateFile: File,
@@ -96,6 +120,10 @@ export const generateCertificates = async (
     const templateDataUrl = await fileToBase64(optimizedTemplate);
     const { width: bgWidth, height: bgHeight } = await getImageDimensions(templateDataUrl);
 
+    // Follow user's resized template dimensions if configured, otherwise use natural dimensions
+    const exportWidth = config.template_width || bgWidth;
+    const exportHeight = config.template_height || bgHeight;
+
     // 3. Map Photos for fast lookup
     const photoMap = new Map<string, File>();
     if (photosList && config.photo_enabled) {
@@ -115,9 +143,9 @@ export const generateCertificates = async (
     let mergedPdfDoc: jsPDF | null = null;
     if (downloadMode === 'merged') {
        mergedPdfDoc = new jsPDF({
-         orientation: bgWidth > bgHeight ? 'landscape' : 'portrait',
+         orientation: exportWidth > exportHeight ? 'landscape' : 'portrait',
          unit: 'px',
-         format: [bgWidth, bgHeight],
+         format: [exportWidth, exportHeight],
          compress: true
        });
     }
@@ -148,19 +176,19 @@ export const generateCertificates = async (
       if (downloadMode === 'merged') {
         doc = mergedPdfDoc!;
         if (currentCount > 0) {
-          doc.addPage([bgWidth, bgHeight], bgWidth > bgHeight ? 'landscape' : 'portrait');
+          doc.addPage([exportWidth, exportHeight], exportWidth > exportHeight ? 'landscape' : 'portrait');
         }
       } else {
         doc = new jsPDF({
-          orientation: bgWidth > bgHeight ? 'landscape' : 'portrait',
+          orientation: exportWidth > exportHeight ? 'landscape' : 'portrait',
           unit: 'px',
-          format: [bgWidth, bgHeight],
+          format: [exportWidth, exportHeight],
           compress: true
         });
       }
 
-      // Draw Template
-      doc.addImage(templateDataUrl, 'JPEG', 0, 0, bgWidth, bgHeight);
+      // Draw Template at the exact target dimensions
+      doc.addImage(templateDataUrl, 'JPEG', 0, 0, exportWidth, exportHeight);
 
       // Draw Photo
       if (config.photo_enabled && identifierForPhoto) {
@@ -181,10 +209,7 @@ export const generateCertificates = async (
 
       // Draw Text Elements
       for (const el of config.text_elements) {
-        let val = String(row[el.column] || '');
-        if (el.extract_numbers) {
-          val = val.replace(/\D/g, '');
-        }
+        let val = formatTextValue(row[el.column], el);
 
         const family = getFamilyForFont(el.font_family);
         const style = getWeightForFont(el.font_family);
@@ -192,20 +217,27 @@ export const generateCertificates = async (
         doc.setFont(family, style);
         doc.setFontSize(el.font_size);
         
-        // Calculate centered X if needed or just use X
-        // Assuming App.tsx handles X as top/left. If App.tsx centers, we'd adjust, but jsPDF text is drawn from bottom-left by default.
-        // Wait, jsPDF coordinate is from Top-Left, but text is drawn at baseline. We must add font size roughly.
-        // Also App.tsx used x,y for top-left of standard bounding box.
-        
-        const drawX = el.x;
-        const textWidth = doc.getTextWidth(val);
-        // Center text horizontally within width (el.w)
-        const centeredX = drawX + (el.w - textWidth) / 2;
-        
-        // Vertically center (el.h) - add font size / 3 for baseline descender compensation
-        const centeredY = el.y + (el.h / 2) + (el.font_size / 3);
+        if (el.multiline) {
+          const lines = doc.splitTextToSize(val, el.w);
+          const lineHeight = el.font_size * 1.25;
+          const totalHeight = lines.length * lineHeight;
+          // Vertically center lines in bounding box
+          const startY = el.y + (el.h - totalHeight) / 2 + (el.font_size * 0.85);
+          lines.forEach((line: string, idx: number) => {
+            const lineWidth = doc.getTextWidth(line);
+            const lineX = el.x + (el.w - lineWidth) / 2;
+            doc.text(line, lineX, startY + (idx * lineHeight));
+          });
+        } else {
+          const textWidth = doc.getTextWidth(val);
+          // Center text horizontally within width (el.w)
+          const centeredX = el.x + (el.w - textWidth) / 2;
+          
+          // Vertically center (el.h) - add font size / 3 for baseline descender compensation
+          const centeredY = el.y + (el.h / 2) + (el.font_size / 3);
 
-        doc.text(val, centeredX, centeredY);
+          doc.text(val, centeredX, centeredY);
+        }
       }
 
       // Save PDF to Zip if mode is zip

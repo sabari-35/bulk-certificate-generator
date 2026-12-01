@@ -227,6 +227,301 @@ body {
   color: var(--text-muted);
 }
 
+/* Canva-style Top Floating Toolbar */
+.canva-toolbar-wrapper {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 100;
+  transition: top 0.2s ease;
+}
+
+.canva-top-toolbar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #ffffff;
+  padding: 0.35rem 0.75rem;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  animation: canvaToolbarIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes canvaToolbarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.canva-field-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: #fff7ed;
+  color: var(--accent-primary);
+  border: 1px solid rgba(255, 116, 23, 0.2);
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canva-toolbar-divider {
+  width: 1px;
+  height: 22px;
+  background: #e5e7eb;
+  margin: 0 0.15rem;
+}
+
+.canva-font-select {
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  outline: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  min-width: 130px;
+}
+
+.canva-font-select:hover,
+.canva-font-select:focus {
+  border-color: var(--accent-primary);
+  background: #ffffff;
+}
+
+.canva-size-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  padding: 0.2rem 0.35rem;
+  border-radius: 8px;
+}
+
+.canva-size-input {
+  width: 44px;
+  text-align: center;
+  border: none;
+  background: transparent;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  outline: none;
+  -moz-appearance: textfield;
+}
+
+.canva-size-input::-webkit-outer-spin-button,
+.canva-size-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.canva-size-slider {
+  width: 80px;
+  accent-color: var(--accent-primary);
+  cursor: pointer;
+  margin-left: 0.25rem;
+}
+
+.canva-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.canva-tool-btn:hover {
+  background: #f3f4f6;
+  color: var(--text-primary);
+}
+
+.canva-tool-btn.active {
+  background: rgba(255, 116, 23, 0.15);
+  color: var(--accent-primary);
+  font-weight: bold;
+}
+
+.canva-delete-btn:hover {
+  background: #fee2e2;
+  color: var(--error);
+}
+
+.canva-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.canva-pill-btn:hover {
+  border-color: #d1d5db;
+  color: var(--text-primary);
+}
+
+.canva-pill-btn.active {
+  background: rgba(255, 116, 23, 0.12);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+/* Resize Button in Topbar */
+.canva-resize-badge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 0.35rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.2s ease;
+}
+
+.canva-resize-badge-btn:hover {
+  box-shadow: var(--shadow-inset);
+  color: var(--accent-primary);
+}
+
+.resize-tag {
+  background: rgba(255, 116, 23, 0.15);
+  color: var(--accent-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  text-transform: uppercase;
+}
+
+/* Resize Modal */
+.resize-modal {
+  background: white;
+  padding: 2rem;
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  max-width: 540px;
+  width: 92%;
+  text-align: left;
+  animation: canvaToolbarIn 0.2s ease;
+}
+
+.preset-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #f9fafb;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.preset-btn strong {
+  font-size: 0.82rem;
+  color: var(--text-primary);
+}
+
+.preset-btn span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.preset-btn:hover {
+  border-color: #d1d5db;
+  background: #ffffff;
+}
+
+.preset-btn.active {
+  border-color: var(--accent-primary);
+  background: rgba(255, 116, 23, 0.08);
+}
+
+.preset-btn.active strong {
+  color: var(--accent-primary);
+}
+
+/* Canva Dropdown Popover */
+.canva-dropdown-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 10px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+  padding: 0.85rem;
+  width: 260px;
+  z-index: 200;
+  animation: canvaToolbarIn 0.15s ease;
+}
+
+.preset-chip {
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.15s ease;
+}
+
+.preset-chip:hover {
+  background: #f3f4f6;
+  color: var(--text-primary);
+}
+
+.preset-chip.active {
+  background: rgba(255, 116, 23, 0.15);
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
 /* Element Adding Buttons */
 .add-element-btn {
   background-color: var(--bg-app);
