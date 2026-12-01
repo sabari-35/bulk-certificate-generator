@@ -445,6 +445,7 @@ function App() {
       const scaleY = validH / bgSize.height;
       const fontScale = Math.min(scaleX, scaleY);
 
+      
       updateConfigWithHistory(prev => ({
         ...prev,
         template_width: validW,
