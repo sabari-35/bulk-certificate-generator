@@ -3,12 +3,14 @@ import {
   FileSpreadsheet, Image as ImageIcon, Folder, Settings, 
   Download, Play, CheckCircle2, AlertCircle, Plus, Minus, X, Trash2,
   ChevronLeft, ChevronRight, Layout, Type, Image as ImgIcon, MousePointer2,
-  Bold, Hash, Scissors, WrapText, Maximize2, Check
+  Bold, Hash, Scissors, WrapText, Maximize2, Check, Images
 } from 'lucide-react';
 import { Rnd } from 'react-rnd';
 import { createClient } from '@supabase/supabase-js';
 import * as XLSX from 'xlsx';
 import { generateCertificates, ProgressState, formatTextValue } from './utils/generate';
+import { PhotoExtractor } from './components/PhotoExtractor';
+import { detectHeaderRow, extractGridFromWorksheet } from './utils/excelPhotoExtractor';
 import './index.css';
 
 // Initialize Supabase client
@@ -68,6 +70,7 @@ const getCssForFont = (fontFile: string): React.CSSProperties => {
 };
 
 function App() {
+  const [activeTab, setActiveTab] = useState<'studio' | 'extractor'>('studio');
   const [downloadMode, setDownloadMode] = useState<'zip' | 'merged'>('zip');
   const [excelFile, setExcelFile] = useState<File | null>(null);
   const [headers, setHeaders] = useState<string[]>([]);
@@ -77,7 +80,7 @@ function App() {
   const [templateFile, setTemplateFile] = useState<File | null>(null);
   const [templateUrl, setTemplateUrl] = useState<string | null>(null);
 
-  const [photos, setPhotos] = useState<FileList | null>(null);
+  const [photos, setPhotos] = useState<FileList | File[] | null>(null);
 
   const [naturalSize, setNaturalSize] = useState({ width: 2000, height: 1414 });
   const [bgSize, setBgSize] = useState({ width: 2000, height: 1414 });
@@ -327,34 +330,76 @@ function App() {
   const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      setExcelFile(file);
       setIsUploading(true);
       try {
         const data = await file.arrayBuffer();
         const workbook = XLSX.read(data, { type: 'array' });
         const firstSheet = workbook.SheetNames[0];
-        const rows = XLSX.utils.sheet_to_json<Record<string, any>>(workbook.Sheets[firstSheet]);
-        
-        if (rows.length > 0) {
-           const headersList = Object.keys(rows[0]);
-           setHeaders(headersList);
-           
-           const stringRows = rows.map(row => {
-             const strRow: Record<string, string> = {};
-             headersList.forEach(h => { strRow[h] = String(row[h] || ''); });
-             return strRow;
-           });
-           
-           setAllRows(stringRows);
-           setPreviewIndex(0);
+        const ws = workbook.Sheets[firstSheet];
+        const grid = extractGridFromWorksheet(ws);
+        const headerRowNum = detectHeaderRow(grid);
 
-           let pCol = config.photo_column;
-           if (!pCol && headersList.length > 0) {
-             pCol = headersList.find(h => h.toUpperCase().includes('CERTIFICATE') || h.toUpperCase().includes('ID')) || headersList[0];
-             setConfig(prev => ({ ...prev, photo_column: pCol }));
-           }
+        if (headerRowNum > 1 && grid.length >= headerRowNum) {
+          const headerCells = grid[headerRowNum - 1];
+          const validCols: { colIndex: number; label: string }[] = [];
+          headerCells.forEach((label, colIndex) => {
+            if (label.trim().length > 0) validCols.push({ colIndex, label: label.trim() });
+          });
+
+          const headersList = validCols.map(c => c.label);
+          const stringRows: Record<string, string>[] = [];
+          for (let r = headerRowNum; r < grid.length; r++) {
+            const cells = grid[r];
+            if (cells.some(c => c.trim().length > 0)) {
+              const strRow: Record<string, string> = {};
+              validCols.forEach(vc => { strRow[vc.label] = cells[vc.colIndex] || ''; });
+              stringRows.push(strRow);
+            }
+          }
+
+          if (stringRows.length === 0) throw new Error("Excel file has no data rows");
+
+          // Normalize workbook so generateCertificates reads clean headers from row 1
+          const cleanWs = XLSX.utils.json_to_sheet(stringRows, { header: headersList });
+          const cleanWb = XLSX.utils.book_new();
+          XLSX.utils.book_append_sheet(cleanWb, cleanWs, 'Data');
+          const outArray = XLSX.write(cleanWb, { bookType: 'xlsx', type: 'array' });
+          const cleanFile = new File([outArray], file.name, { type: file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+
+          setExcelFile(cleanFile);
+          setHeaders(headersList);
+          setAllRows(stringRows);
+          setPreviewIndex(0);
+
+          let pCol = config.photo_column;
+          if (!pCol && headersList.length > 0) {
+            pCol = headersList.find(h => h.toUpperCase().includes('CERTIFICATE') || h.toUpperCase().includes('ID')) || headersList[0];
+            setConfig(prev => ({ ...prev, photo_column: pCol }));
+          }
         } else {
-           throw new Error("Excel file is empty");
+          const rows = XLSX.utils.sheet_to_json<Record<string, any>>(ws);
+          if (rows.length > 0) {
+            const headersList = Object.keys(rows[0]);
+            setExcelFile(file);
+            setHeaders(headersList);
+
+            const stringRows = rows.map(row => {
+              const strRow: Record<string, string> = {};
+              headersList.forEach(h => { strRow[h] = String(row[h] || ''); });
+              return strRow;
+            });
+
+            setAllRows(stringRows);
+            setPreviewIndex(0);
+
+            let pCol = config.photo_column;
+            if (!pCol && headersList.length > 0) {
+              pCol = headersList.find(h => h.toUpperCase().includes('CERTIFICATE') || h.toUpperCase().includes('ID')) || headersList[0];
+              setConfig(prev => ({ ...prev, photo_column: pCol }));
+            }
+          } else {
+            throw new Error("Excel file is empty");
+          }
         }
       } catch (err: any) {
         alert("Error: " + (err.message));
@@ -363,6 +408,26 @@ function App() {
         setIsUploading(false);
       }
     }
+  };
+
+  const handleSendToStudio = (payload: {
+    cleanExcelFile: File;
+    headers: string[];
+    rows: Record<string, string>[];
+    photoFiles: File[];
+    certColumn: string;
+  }) => {
+    setExcelFile(payload.cleanExcelFile);
+    setHeaders(payload.headers);
+    setAllRows(payload.rows);
+    setPreviewIndex(0);
+    setPhotos(payload.photoFiles);
+    setConfig(prev => ({
+      ...prev,
+      photo_enabled: true,
+      photo_column: payload.certColumn || prev.photo_column,
+    }));
+    setActiveTab('studio');
   };
 
   const handleTemplateUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -506,13 +571,34 @@ function App() {
     <div className="app-container">
       {/* Top Navbar */}
       <header className="topbar">
-        <div className="brand">
-          <div className="brand-badge">CS</div>
-          <span className="brand-title">Certificate Studio</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+          <div className="brand" onClick={() => setActiveTab('studio')} style={{ cursor: 'pointer' }}>
+            <div className="brand-badge">CS</div>
+            <span className="brand-title">Certificate Studio</span>
+          </div>
+
+          <nav className="topbar-nav" aria-label="Main navigation">
+            <button
+              type="button"
+              className={`nav-tab-btn ${activeTab === 'studio' ? 'active' : ''}`}
+              onClick={() => setActiveTab('studio')}
+            >
+              <Layout size={15} />
+              <span>Studio Editor</span>
+            </button>
+            <button
+              type="button"
+              className={`nav-tab-btn ${activeTab === 'extractor' ? 'active' : ''}`}
+              onClick={() => setActiveTab('extractor')}
+            >
+              <Images size={15} />
+              <span>Photo Extractor</span>
+            </button>
+          </nav>
         </div>
 
         {/* Center: Template Dimensions Display & Resize Tool */}
-        {templateUrl && (
+        {activeTab === 'studio' && templateUrl && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <button 
               type="button" 
@@ -532,32 +618,44 @@ function App() {
         )}
 
         <div className="topbar-actions">
-          {isUploading && <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Processing files...</span>}
-          <div style={{ position: 'relative', display: 'flex', width: '280px', background: 'var(--bg-app)', padding: '0.35rem', borderRadius: '10px', boxShadow: 'var(--shadow-inset)' }}>
-            <div style={{
-              position: 'absolute',
-              top: '0.35rem',
-              bottom: '0.35rem',
-              left: downloadMode === 'zip' ? '0.35rem' : '50%',
-              right: downloadMode === 'zip' ? '50%' : '0.35rem',
-              background: 'var(--accent-primary)',
-              borderRadius: '6px',
-              boxShadow: 'var(--shadow-md)',
-              transition: downloadMode === 'merged' 
-                ? 'left 0.5s cubic-bezier(0.4, 0, 0.2, 1), right 0.3s cubic-bezier(0.4, 0, 0.2, 1)' 
-                : 'left 0.3s cubic-bezier(0.4, 0, 0.2, 1), right 0.5s cubic-bezier(0.4, 0, 0.2, 1)'
-            }}></div>
-            <button onClick={() => setDownloadMode('zip')} style={{ flex: 1, position: 'relative', background: 'transparent', color: downloadMode === 'zip' ? 'white' : 'var(--text-primary)', border: 'none', cursor: 'pointer', padding: '0.4rem 0.5rem', fontSize: '0.85rem', fontWeight: 600, zIndex: 1, transition: 'color 0.4s ease' }}>ZIP (Individual)</button>
-            <button onClick={() => setDownloadMode('merged')} style={{ flex: 1, position: 'relative', background: 'transparent', color: downloadMode === 'merged' ? 'white' : 'var(--text-primary)', border: 'none', cursor: 'pointer', padding: '0.4rem 0.5rem', fontSize: '0.85rem', fontWeight: 600, zIndex: 1, transition: 'color 0.4s ease' }}>Merged PDF</button>
-          </div>
-          <button className="btn btn-secondary" disabled={!allReady || status === 'generating' || isUploading} onClick={startGeneration}>
-            {status === 'generating' || isUploading ? <div className="spin"><Settings size={18} /></div> : <Play size={18} />} 
-            {status === 'generating' ? 'Generating...' : 'Generate'}
-          </button>
+          {activeTab === 'studio' ? (
+            <>
+              {isUploading && <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Processing files...</span>}
+              <div style={{ position: 'relative', display: 'flex', width: '280px', background: 'var(--bg-app)', padding: '0.35rem', borderRadius: '10px', boxShadow: 'var(--shadow-inset)' }}>
+                <div style={{
+                  position: 'absolute',
+                  top: '0.35rem',
+                  bottom: '0.35rem',
+                  left: downloadMode === 'zip' ? '0.35rem' : '50%',
+                  right: downloadMode === 'zip' ? '50%' : '0.35rem',
+                  background: 'var(--accent-primary)',
+                  borderRadius: '6px',
+                  boxShadow: 'var(--shadow-md)',
+                  transition: downloadMode === 'merged' 
+                    ? 'left 0.5s cubic-bezier(0.4, 0, 0.2, 1), right 0.3s cubic-bezier(0.4, 0, 0.2, 1)' 
+                    : 'left 0.3s cubic-bezier(0.4, 0, 0.2, 1), right 0.5s cubic-bezier(0.4, 0, 0.2, 1)'
+                }}></div>
+                <button onClick={() => setDownloadMode('zip')} style={{ flex: 1, position: 'relative', background: 'transparent', color: downloadMode === 'zip' ? 'white' : 'var(--text-primary)', border: 'none', cursor: 'pointer', padding: '0.4rem 0.5rem', fontSize: '0.85rem', fontWeight: 600, zIndex: 1, transition: 'color 0.4s ease' }}>ZIP (Individual)</button>
+                <button onClick={() => setDownloadMode('merged')} style={{ flex: 1, position: 'relative', background: 'transparent', color: downloadMode === 'merged' ? 'white' : 'var(--text-primary)', border: 'none', cursor: 'pointer', padding: '0.4rem 0.5rem', fontSize: '0.85rem', fontWeight: 600, zIndex: 1, transition: 'color 0.4s ease' }}>Merged PDF</button>
+              </div>
+              <button className="btn btn-secondary" disabled={!allReady || status === 'generating' || isUploading} onClick={startGeneration}>
+                {status === 'generating' || isUploading ? <div className="spin"><Settings size={18} /></div> : <Play size={18} />} 
+                {status === 'generating' ? 'Generating...' : 'Generate'}
+              </button>
+            </>
+          ) : (
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 500 }}>
+              Extract embedded photos from Excel &amp; download ZIP
+            </span>
+          )}
         </div>
       </header>
 
-      <div className="main-workspace">
+      <div style={{ display: activeTab === 'extractor' ? 'flex' : 'none', flex: 1, overflow: 'hidden' }}>
+        <PhotoExtractor onSendToStudio={handleSendToStudio} />
+      </div>
+
+      <div className="main-workspace" style={{ display: activeTab === 'studio' ? 'flex' : 'none' }}>
         {/* Left Sidebar */}
         <aside className="sidebar">
           <div className="sidebar-header">

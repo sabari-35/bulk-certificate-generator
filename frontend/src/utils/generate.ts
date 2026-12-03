@@ -91,7 +91,7 @@ export const formatTextValue = (rawVal: any, el: TextElement): string => {
 export const generateCertificates = async (
   excelFile: File,
   templateFile: File,
-  photosList: FileList | null,
+  photosList: FileList | File[] | null,
   config: GenerationConfig,
   downloadMode: 'zip' | 'merged',
   onProgress: (progress: ProgressState) => void
